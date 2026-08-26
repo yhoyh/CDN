@@ -1,0 +1,45 @@
+{
+  "name": "grok-web",
+  "version": "0.18.0-web",
+  "private": true,
+  "type": "module",
+  "description": "Web host for the reconstructed Grok Bot 0.18 UI with Claude and Codex routing",
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap-renderer.mjs",
+    "dev": "node server/index.mjs & vite --config frontend/vite.config.ts",
+    "build": "node scripts/bootstrap-renderer.mjs && node scripts/stage-web.mjs && vite build --config frontend/vite.preload.ts",
+    "build:recovered": "vite build --config frontend/vite.config.ts",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "typecheck": "tsc --project frontend/tsconfig.json"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.14.0",
+    "@tiptap/extension-link": "3.14.0",
+    "@tiptap/extension-mention": "3.14.0",
+    "@tiptap/extension-placeholder": "3.14.0",
+    "@tiptap/pm": "3.14.0",
+    "@tiptap/react": "3.14.0",
+    "@tiptap/starter-kit": "3.14.0",
+    "@tiptap/suggestion": "3.14.0",
+    "react": "19.2.1",
+    "react-dom": "19.2.1",
+    "ws": "8.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.10",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "4.7.0",
+    "typescript": "5.8.2",
+    "vite": "6.3.5"
+  },
+  "overrides": {
+    "@tiptap/core": "3.14.0",
+    "@tiptap/extensions": "3.14.0",
+    "@tiptap/extension-list": "3.14.0",
+    "@tiptap/extension-bubble-menu": "3.14.0",
+    "@tiptap/extension-floating-menu": "3.14.0",
+    "@tiptap/starter-kit": "3.14.0"
+  }
+}

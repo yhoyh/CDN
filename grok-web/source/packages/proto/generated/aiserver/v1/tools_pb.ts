@@ -1,0 +1,10 @@
+export type ClientSideToolV2 = number;
+export type ClientSideToolV2Call = Record<string, unknown> & { toolCallId?: string; tool?: number };
+export type ClientSideToolV2Result = Record<string, unknown> & { toolCallId?: string; error?: ToolResultError };
+export type EditFileParams = Record<string, unknown>;
+export type EditFileResult = Record<string, unknown>;
+export type EditFileV2Params = Record<string, unknown> & { path?: string };
+export type EditFileV2Result = Record<string, unknown> & { fileWasCreated?: boolean; rejected?: boolean };
+export type RunTerminalCommandV2Params = Record<string, unknown> & { command?: string };
+export type RunTerminalCommandV2Result = Record<string, unknown> & { output?: string };
+export type ToolResultError = { message?: string };
