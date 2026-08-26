@@ -144,7 +144,10 @@ const REPLACEMENTS = [
   ['aria-label:"Search plugins"', 'aria-label:"搜索插件"'],
   ['aria-label:"Filter plugins"', 'aria-label:"筛选插件"'],
   ['aria-label:"Account"', 'aria-label:"账号"'],
-  ['placeholder="Search plugins"', 'placeholder="搜索插件"'],
+  ['children:"Yours"', 'children:"我的"'],
+  ['title:"Plugins"', 'title:"插件"'],
+  ['children:"Add"', 'children:"添加"'],
+  ['hiddenLabel:`Show ${h} more`', 'hiddenLabel:`还有 ${h} 个`'],
   ['placeholder="Search"', 'placeholder="搜索"'],
   ['placeholder="Use when…"', 'placeholder="适用于…"'],
 ];
