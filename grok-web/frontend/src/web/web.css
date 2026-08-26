@@ -1,0 +1,22 @@
+/* Electron titlebar drag regions must not steal clicks in the browser. */
+.sand-cover-drag {
+  pointer-events: none !important;
+  -webkit-app-region: none !important;
+  app-region: none !important;
+}
+
+.sand-window-controls {
+  -webkit-app-region: none !important;
+  app-region: none !important;
+}
+
+.sand-window-controls button {
+  pointer-events: auto !important;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
