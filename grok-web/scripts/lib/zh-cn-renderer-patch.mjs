@@ -5,7 +5,7 @@ const REPLACEMENTS = [
   ['content:"New chat"', 'content:"新对话"'],
   ['children:"New chat"', 'children:"新对话"'],
   ['"New chat"', '"新对话"'],
-  ['`New chat draft: ${t}`', '`新对话草稿: ${t}`'],
+  ['"Search or create Bots"', '"搜索或创建 Bot"'],
   ['children:"New group"', 'children:"新群组"'],
   ['i="Search",o=re("sand-agents-sidebar__search"', 'i="搜索",o=re("sand-agents-sidebar__search"'],
   ['name:"search",size:"base"}),"Search"]', 'name:"search",size:"base"}),"搜索"]'],
