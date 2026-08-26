@@ -149,7 +149,7 @@ function wrapSocket(socket: WebSocket): TransferredCoordinatorPort {
 function createDesktopBridge(): DesktopBridge {
   const themeListeners = new Set<(value: ThemeState) => void>();
   const accountListeners = new Set<(value: CursorAuthStatus) => void>();
-  let theme: ThemeState = { preference: "system", resolved: resolvedTheme() };
+  let theme: ThemeState = { preference: "dark", resolved: "dark" };
   let localToolPermission: unknown = { mode: "ask" };
   const mcpListeners = new Set<(value: { serverId: string; accountKey?: string; status: string }) => void>();
 

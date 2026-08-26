@@ -207,6 +207,16 @@ test("original renderer reply shapes pass the reconstructed validators", async (
   ws.close();
 });
 
+test("original plugins overlay chunk and persist DELETE are served", async () => {
+  const chunk = await fetch(`${origin}/assets/view-Z6ralB4h.js`);
+  assert.equal(chunk.status, 200);
+  const html = await fetch(`${origin}/`).then((res) => res.text());
+  assert.match(html, /index-lA9cgT4O\.js/);
+  assert.doesNotMatch(html, /index-Dzsfzbih|CfEBmduA/);
+  const deleted = await fetch(`${origin}/api/persist?eversync.client.slice.account_web.local_`, { method: "DELETE" });
+  assert.equal(deleted.status, 200);
+});
+
 function opened(ws) {
   return new Promise((resolve, reject) => {
     ws.once("open", resolve);

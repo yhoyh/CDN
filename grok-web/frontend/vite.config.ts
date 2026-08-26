@@ -25,7 +25,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: path.resolve(here, "../dist"),
+    outDir: path.resolve(here, "../dist-recovered"),
     emptyOutDir: true,
     sourcemap: true,
   },

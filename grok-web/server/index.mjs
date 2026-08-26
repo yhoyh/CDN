@@ -116,37 +116,57 @@ function attachCoordinatorSocket(ws, session, sockets) {
   ws.on("close", () => sockets.delete(ws));
 }
 
+function persistKey(url) {
+  return url.searchParams.get("key") || [...url.searchParams.keys()][0] || "";
+}
+
+function cacheHeaders(pathname) {
+  const noStore = pathname === "/" || pathname === "/index.html" || pathname === "/web-preload.js";
+  return noStore ? { "cache-control": "no-store" } : { "cache-control": "public, max-age=31536000, immutable" };
+}
+
 async function handleHttp(req, res, store) {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
-  if (req.method === "GET" && url.pathname === "/api/health") {
+  const pathname = url.pathname.replace(/\/+$/, "") || "/";
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET,PUT,DELETE,OPTIONS",
+      "access-control-allow-headers": "content-type",
+    });
+    res.end();
+    return;
+  }
+  if (req.method === "GET" && pathname === "/api/health") {
     json(res, 200, { ok: true, product: "grok-web" });
     return;
   }
-  if (req.method === "GET" && url.pathname === "/api/persist") {
-    json(res, 200, { value: store.getPersist(url.searchParams.get("key") || "") });
+  if (req.method === "GET" && pathname === "/api/persist") {
+    json(res, 200, { value: store.getPersist(persistKey(url)) });
     return;
   }
-  if (req.method === "PUT" && url.pathname === "/api/persist") {
+  if (req.method === "PUT" && pathname === "/api/persist") {
     const body = await readJson(req);
-    if (typeof body?.key !== "string") {
+    const key = typeof body?.key === "string" ? body.key : persistKey(url);
+    if (!key) {
       json(res, 400, { error: "key required" });
       return;
     }
-    store.setPersist(body.key, typeof body.value === "string" ? body.value : JSON.stringify(body.value ?? null));
+    store.setPersist(key, typeof body?.value === "string" ? body.value : JSON.stringify(body?.value ?? null));
     json(res, 200, { ok: true });
     return;
   }
-  if (req.method === "DELETE" && url.pathname === "/api/persist") {
-    store.removePersist(url.searchParams.get("key") || "");
+  if (req.method === "DELETE" && pathname === "/api/persist") {
+    store.removePersist(persistKey(url));
     json(res, 200, { ok: true });
     return;
   }
-  if (req.method === "GET" && url.pathname === "/api/router") {
+  if (req.method === "GET" && pathname === "/api/router") {
     const config = loadConfig();
     json(res, 200, { ...routerSnapshot(store, config), box: readBoxRuntime(store) });
     return;
   }
-  if (req.method === "PUT" && url.pathname === "/api/router") {
+  if (req.method === "PUT" && pathname === "/api/router") {
     const body = await readJson(req);
     const config = loadConfig();
     try {
@@ -181,7 +201,7 @@ async function serveStatic(pathname, res) {
       const fallback = join(DIST, "index.html");
       try {
         await stat(fallback);
-        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8", ...cacheHeaders("/") });
         createReadStream(fallback).pipe(res);
         return;
       } catch {
@@ -192,12 +212,18 @@ async function serveStatic(pathname, res) {
     json(res, 404, { error: "not found" });
     return;
   }
-  res.writeHead(200, { "content-type": MIME[extname(target)] || "application/octet-stream" });
+  res.writeHead(200, {
+    "content-type": MIME[extname(target)] || "application/octet-stream",
+    ...cacheHeaders(pathname),
+  });
   createReadStream(target).pipe(res);
 }
 
 function json(res, status, payload) {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+  });
   res.end(`${JSON.stringify(payload)}\n`);
 }
 
