@@ -17,7 +17,7 @@ const loggedIn: CursorAuthStatus = {
   kind: "logged-in",
   authId: "web-local",
   email: "local@grok-web",
-  displayName: "Web",
+  displayName: "本地",
   isAnysphereUser: false,
 };
 

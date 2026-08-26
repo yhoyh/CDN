@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 
 import { applyOriginalRendererRouterPatch } from "./lib/router-renderer-patch.mjs";
+import { applyOriginalRendererZhCnPatch } from "./lib/zh-cn-renderer-patch.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = path.join(ROOT, ".cache");
@@ -100,5 +101,7 @@ await rm(destination, { recursive: true, force: true });
 await mkdir(path.dirname(destination), { recursive: true });
 await cp(source, destination, { recursive: true });
 const patched = await applyOriginalRendererRouterPatch({ stageRoot });
+const localized = await applyOriginalRendererZhCnPatch({ stageRoot });
 console.log(`Original Grok Bot 0.18 renderer staged at ${destination}`);
 console.log(`Router patch: ${patched.chunks.map((chunk) => chunk.path).join(", ")}`);
+console.log(`Chinese UI patch: ${localized.files.length} files`);

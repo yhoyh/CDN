@@ -100,15 +100,15 @@ export function readBoxRuntime(store) {
     mode,
     status: {
       detail: mode === "local-docker"
-        ? "This web host does not start a local Docker VM."
-        : "Shell, files and computer use run on Grok Bot's remote computer.",
+        ? "这个 Web 宿主不会启动本机 Docker 虚拟机。"
+        : "Shell、文件和电脑操作在 Grok Bot 的远程电脑上运行。",
     },
   };
 }
 
 export function writeBoxRuntime(store, mode) {
   if (mode === "local-docker") {
-    throw Object.assign(new Error("Local Docker VM is only available in the desktop reconstruction, not this Linux web host."), { code: "unavailable" });
+    throw Object.assign(new Error("本机 Docker 虚拟机只在桌面重建版里可用，这个 Linux Web 宿主不支持。"), { code: "unavailable" });
   }
   if (mode !== "remote") throw Object.assign(new Error("Unknown box runtime."), { code: "invalid-argument" });
   store.setPersist(BOX_KEY, mode);
@@ -117,8 +117,10 @@ export function writeBoxRuntime(store, mode) {
 
 export function runtimeConfig(store, config, env = process.env) {
   const secrets = readSecrets(store);
-  const claudeKey = String(secrets.ANTHROPIC_API_KEY || config.claude.apiKey || "").trim();
-  const openaiKey = String(secrets.OPENAI_API_KEY || config.codex.apiKey || "").trim();
+  const claudeKey = String(
+    secrets.ANTHROPIC_API_KEY || secrets.ANTHROPIC_AUTH_TOKEN || config.claude.apiKey || "",
+  ).trim();
+  const openaiKey = String(secrets.OPENAI_API_KEY || secrets.OPENAI_AUTH_TOKEN || config.codex.apiKey || "").trim();
   const openRouterKey = String(secrets.OPENROUTER_API_KEY || config.openrouter.apiKey || "").trim();
   const hasKey = claudeKey.length > 0 || openaiKey.length > 0 || openRouterKey.length > 0;
   const forcedOn = env.DEMO_MODE === "1" || env.DEMO_MODE === "true";

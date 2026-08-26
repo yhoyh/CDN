@@ -193,7 +193,7 @@ function filterAgents(agents, query) {
 
 function createAgent(store, args, emit) {
   const agent = defaultAgent({
-    name: typeof args?.name === "string" ? args.name : args?.isGroup ? "New group" : "New chat",
+    name: typeof args?.name === "string" ? args.name : args?.isGroup ? "新群组" : "新对话",
     description: typeof args?.description === "string" ? args.description : "",
     origin: typeof args?.origin === "string" ? args.origin : "user",
   });
@@ -242,16 +242,16 @@ const CONNECTOR_MANIFESTS = [
   {
     platform: "discord",
     displayName: "Discord",
-    blurb: "Message in Discord servers and DMs.",
-    credentialLabel: "bot token",
+    blurb: "在 Discord 服务器和私信里收发消息。",
+    credentialLabel: "机器人令牌",
     availability: "coming-soon",
     connectGuide: "",
   },
   {
     platform: "slack",
     displayName: "Slack",
-    blurb: "Message in Slack channels and DMs.",
-    credentialLabel: "app token",
+    blurb: "在 Slack 频道和私信里收发消息。",
+    credentialLabel: "应用令牌",
     availability: "coming-soon",
     connectGuide: "",
   },

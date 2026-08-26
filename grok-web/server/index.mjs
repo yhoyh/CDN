@@ -138,7 +138,7 @@ async function handleHttp(req, res, store) {
     return;
   }
   if (req.method === "GET" && pathname === "/api/health") {
-    json(res, 200, { ok: true, product: "grok-web" });
+    json(res, 200, { ok: true, product: "grok-web", locale: "zh-CN" });
     return;
   }
   if (req.method === "GET" && pathname === "/api/persist") {

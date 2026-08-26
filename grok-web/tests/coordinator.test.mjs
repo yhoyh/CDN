@@ -21,6 +21,7 @@ after(() => app.close());
 test("health endpoint identifies grok-web", async () => {
   const payload = await fetch(`${origin}/api/health`).then((res) => res.json());
   assert.equal(payload.product, "grok-web");
+  assert.equal(payload.locale, "zh-CN");
 });
 
 test("coordinator speaks the reconstructed protocol and streams a demo reply", async () => {
@@ -67,7 +68,7 @@ test("coordinator speaks the reconstructed protocol and streams a demo reply", a
     && frame.payload?.entry?.streaming === false
     && typeof frame.payload?.entry?.message?.content === "string"
     && frame.payload.entry.message.content.includes("Claude Code"));
-  assert.match(assistant.payload.entry.message.content, /ANTHROPIC_API_KEY/);
+  assert.match(assistant.payload.entry.message.content, /ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN/);
 
   const tail = await call(ws, frames, "openAgentTail", { id: created.id, limit: 200 });
   assert.equal(tail.entries.length >= 2, true);

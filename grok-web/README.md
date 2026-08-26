@@ -9,16 +9,16 @@
 | 桌面 0.18 | 这个 Web 宿主 |
 | --- | --- |
 | 打包进 asar 的 shipped renderer | `npm run bootstrap` 从 0.18 Windows 安装包抽出同一套 renderer |
-| Settings → Router（Cursor / Claude Code / Codex / OpenRouter） | 同一套面板：Provider、Computer、API key、Usage |
+| Settings → Router（Cursor / Claude Code / Codex / OpenRouter） | 同一套面板（中文）：提供方、电脑、API 密钥、用量 |
 | Electron preload `window.desktop` | 同源注入的 `window.desktop` |
 | MessagePort coordinator，protocolVersion 1 | WebSocket `/ws/coordinator` |
 | 用户消息 `{ kind: "message", content }` / 助手 `{ kind: "send-message" }` | 相同，并带 streaming / thinking |
 | Plugins 市场、安装、工具开关 | 本地目录带图标/分类/字段；不连 Cursor Marketplace 后端 |
 | 技能导入、频道、Org Chart、全局搜索 | 回包形状对齐原版 renderer 校验器 |
-| 本机 Claude Code CLI / `~/.codex/auth.json` | 服务器或 Settings 里的 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` |
+| 本机 Claude Code CLI / `~/.codex/auth.json` | 服务器或 设置 → 路由 里的 `ANTHROPIC_AUTH_TOKEN` / `OPENAI_API_KEY` |
 | Docker forever box / VNC | Computer 面板可打开；Web 上没有桌面 VM |
 
-原版 renderer **不会提交进 Git**（和重建工程一样，只当构建输入）。`npm run build` 会从 Git LFS 保存的 0.18 安装包下载、解出、打 Router 补丁。
+原版 renderer **不会提交进 Git**（和重建工程一样，只当构建输入）。`npm run build` 会从 Git LFS 保存的 0.18 安装包下载、解出、打 Router 补丁，并把界面文案切成简体中文。助手回复默认也是中文。
 
 ## 跑起来
 
@@ -29,18 +29,24 @@ npm run build
 DEMO_MODE=1 npm start
 ```
 
-打开 `http://127.0.0.1:8787`。
+打开 `http://127.0.0.1:8787`。界面默认简体中文。
 
-生产环境在 `.env` 里填官方密钥，或在应用里打开 **Settings → Router** 粘贴：
+生产环境在 `.env` 里填密钥（`npm start` 会自动加载，不要提交这个文件），或在应用里打开 **设置 → 路由** 粘贴：
 
 ```env
 DEMO_MODE=0
-ANTHROPIC_API_KEY=sk-ant-...
-CLAUDE_MODEL=claude-sonnet-4-5
+GROK_LOCALE=zh-CN
+ANTHROPIC_AUTH_TOKEN=sk-...
+ANTHROPIC_BASE_URL=https://www.ddshub.cc
+CLAUDE_MODEL=claude-sonnet-4-6
 OPENAI_API_KEY=sk-...
-CODEX_MODEL=gpt-5.4
-OPENROUTER_API_KEY=
+OPENAI_BASE_URL=https://www.ddshub.cc
+OPENAI_WIRE_API=responses
+CODEX_MODEL=gpt-5.5
+CODEX_REASONING_EFFORT=xhigh
 ```
+
+Claude Code 也认 `ANTHROPIC_API_KEY` / `ANTHROPIC_API_BASE`。Codex 默认走 OpenAI **Responses** 接口（`/v1/responses`）。
 
 ```sh
 docker compose up -d --build

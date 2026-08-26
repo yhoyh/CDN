@@ -175,7 +175,7 @@ function normalizeAgent(raw) {
     ...defaultAgent({ id: raw.id, name: raw.name, description: raw.description }),
     ...raw,
     id: raw.id,
-    name: typeof raw.name === "string" && raw.name.length > 0 ? raw.name : "New chat",
+    name: typeof raw.name === "string" && raw.name.length > 0 ? raw.name : "新对话",
     description: typeof raw.description === "string" ? raw.description : "",
     isRunning: false,
     isRunningTurn: false,
@@ -191,7 +191,7 @@ function normalizeAgent(raw) {
 
 export function defaultAgent(input = {}) {
   const now = Date.now();
-  const name = typeof input.name === "string" && input.name.trim().length > 0 ? input.name.trim() : "New chat";
+  const name = typeof input.name === "string" && input.name.trim().length > 0 ? input.name.trim() : "新对话";
   return {
     id: input.id ?? crypto.randomUUID(),
     name,

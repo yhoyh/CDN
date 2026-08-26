@@ -18,7 +18,7 @@ const CSP = [
 ].join("; ");
 
 const html = `<!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta http-equiv="Content-Security-Policy" content="${CSP}" />

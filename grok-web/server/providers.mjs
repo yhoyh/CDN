@@ -1,9 +1,14 @@
-const SYSTEM_PROMPT = [
-  "You are Grok Bot, a warm, concise desktop assistant.",
-  "You are running inside Grok Bot, not inside Codex CLI or Claude Code.",
-  "The tools supplied with this request are Grok Bot's already-connected plugins and accounts. Use them whenever they are relevant instead of claiming that a plugin is unavailable or asking the user to reconnect it.",
-  "Never ask for an API key for an already-connected plugin. Respond directly to the user in natural language after completing any necessary tool calls.",
+import { joinUrl } from "./config.mjs";
+
+export const SYSTEM_PROMPT = [
+  "你是 Grok Bot，一个简洁、友好的桌面助手。",
+  "你运行在 Grok Bot 里，而不是 Codex CLI 或 Claude Code。",
+  "请始终使用简体中文回复。",
+  "本次请求附带的工具是 Grok Bot 已经连上的插件和账号。只要相关就直接使用，不要声称插件不可用，也不要让用户重新连接。",
+  "不要向用户索要已经接入的插件的 API 密钥。完成必要的工具调用后，用自然语言直接回答。",
 ].join("\n");
+
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 export function normalizeMessages(input) {
   if (!Array.isArray(input)) throw new Error("messages must be an array");
@@ -38,14 +43,23 @@ export async function* streamProvider({ config, provider, messages, signal, fetc
   throw new Error(`Unknown provider: ${provider}`);
 }
 
+function jsonHeaders(extra = {}) {
+  return {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "user-agent": BROWSER_UA,
+    ...extra,
+  };
+}
+
 export async function* streamClaude({ config, messages, signal, fetchImpl = fetch }) {
-  const response = await fetchImpl(`${config.claude.baseUrl}/v1/messages`, {
+  const response = await fetchImpl(joinUrl(config.claude.baseUrl, "/v1/messages"), {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
+    headers: jsonHeaders({
+      authorization: `Bearer ${config.claude.apiKey}`,
       "x-api-key": config.claude.apiKey,
       "anthropic-version": config.claude.version,
-    },
+    }),
     body: JSON.stringify({
       model: config.claude.model,
       max_tokens: config.claude.maxTokens,
@@ -58,7 +72,7 @@ export async function* streamClaude({ config, messages, signal, fetchImpl = fetc
   if (!response.ok) {
     throw new Error(await readError(response, "Claude"));
   }
-  let usage = { inputTokens: 0, outputTokens: 0 };
+  let usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   for await (const event of iterateSse(response.body)) {
     if (event.event === "error") {
       const payload = parseJson(event.data);
@@ -71,25 +85,87 @@ export async function* streamClaude({ config, messages, signal, fetchImpl = fetc
     }
     if (event.event === "message_delta") {
       const payload = parseJson(event.data);
-      const output = payload?.usage?.output_tokens;
-      if (typeof output === "number") usage = { ...usage, outputTokens: output };
+      usage = mergeUsage(usage, payload?.usage, { output: "output_tokens" });
     }
     if (event.event === "message_start") {
       const payload = parseJson(event.data);
-      const input = payload?.message?.usage?.input_tokens;
-      if (typeof input === "number") usage = { ...usage, inputTokens: input };
+      usage = mergeUsage(usage, payload?.message?.usage, { input: "input_tokens" });
     }
   }
   yield { type: "done", usage };
 }
 
 export async function* streamCodex({ config, messages, signal, fetchImpl = fetch }) {
-  const response = await fetchImpl(`${config.codex.baseUrl}/chat/completions`, {
+  const wire = String(config.codex.wireApi || "responses").toLowerCase();
+  if (wire === "chat" || wire === "chat_completions" || wire === "completions") {
+    yield* streamCodexChat({ config, messages, signal, fetchImpl });
+    return;
+  }
+  yield* streamCodexResponses({ config, messages, signal, fetchImpl });
+}
+
+function responsesInput(messages) {
+  return messages.map((item) => ({
+    role: item.role,
+    content: [{ type: item.role === "assistant" ? "output_text" : "input_text", text: item.content }],
+  }));
+}
+
+export async function* streamCodexResponses({ config, messages, signal, fetchImpl = fetch }) {
+  const body = {
+    model: config.codex.model,
+    stream: true,
+    store: Boolean(config.codex.storeResponses),
+    instructions: SYSTEM_PROMPT,
+    input: responsesInput(messages),
+  };
+  if (Number.isFinite(config.codex.maxTokens) && config.codex.maxTokens > 0) {
+    body.max_output_tokens = config.codex.maxTokens;
+  }
+  const effort = String(config.codex.reasoningEffort || "").trim();
+  if (effort.length > 0 && effort !== "none") {
+    body.reasoning = { effort };
+  }
+  const response = await fetchImpl(joinUrl(config.codex.baseUrl, "/v1/responses"), {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${config.codex.apiKey}`,
-    },
+    headers: jsonHeaders({ authorization: `Bearer ${config.codex.apiKey}` }),
+    body: JSON.stringify(body),
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(await readError(response, "Codex"));
+  }
+  let usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  for await (const event of iterateSse(response.body)) {
+    if (event.data === "[DONE]") break;
+    const payload = parseJson(event.data);
+    if (payload == null) continue;
+    const type = event.event === "message" ? payload.type : event.event;
+    if (type === "response.failed" || type === "error") {
+      throw new Error(payload?.error?.message || payload?.response?.error?.message || "Codex stream error");
+    }
+    const delta = extractResponsesDelta(payload, type);
+    if (delta) yield { type: "delta", text: delta };
+    const rawUsage = payload?.response?.usage || payload?.usage;
+    if (rawUsage) usage = mergeUsage(usage, rawUsage, { input: "input_tokens", output: "output_tokens" });
+  }
+  yield { type: "done", usage };
+}
+
+export function extractResponsesDelta(payload, type = payload?.type) {
+  if (type === "response.output_text.delta") {
+    if (typeof payload?.delta === "string" && payload.delta.length > 0) return payload.delta;
+    if (typeof payload?.text === "string" && payload.text.length > 0) return payload.text;
+  }
+  const nested = payload?.delta?.text;
+  if (typeof nested === "string" && nested.length > 0) return nested;
+  return null;
+}
+
+export async function* streamCodexChat({ config, messages, signal, fetchImpl = fetch }) {
+  const response = await fetchImpl(joinUrl(config.codex.baseUrl, "/v1/chat/completions"), {
+    method: "POST",
+    headers: jsonHeaders({ authorization: `Bearer ${config.codex.apiKey}` }),
     body: JSON.stringify({
       model: config.codex.model,
       max_tokens: config.codex.maxTokens,
@@ -102,19 +178,14 @@ export async function* streamCodex({ config, messages, signal, fetchImpl = fetch
   if (!response.ok) {
     throw new Error(await readError(response, "Codex"));
   }
-  let usage = { inputTokens: 0, outputTokens: 0 };
+  let usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
   for await (const event of iterateSse(response.body)) {
     if (event.data === "[DONE]") break;
     const payload = parseJson(event.data);
     if (payload == null) continue;
     const delta = payload?.choices?.[0]?.delta?.content;
     if (typeof delta === "string" && delta.length > 0) yield { type: "delta", text: delta };
-    if (payload.usage) {
-      usage = {
-        inputTokens: numberOrZero(payload.usage.prompt_tokens),
-        outputTokens: numberOrZero(payload.usage.completion_tokens),
-      };
-    }
+    if (payload.usage) usage = mergeUsage(usage, payload.usage, { input: "prompt_tokens", output: "completion_tokens" });
   }
   yield { type: "done", usage };
 }
@@ -155,13 +226,13 @@ export function parseSseChunk(chunk) {
 async function* streamDemo(provider) {
   const text =
     provider === "claude"
-      ? "This is Grok Bot's Claude Code router in demo mode. Set ANTHROPIC_API_KEY on the server to use the official Anthropic Messages API."
-      : "This is Grok Bot's Codex router in demo mode. Set OPENAI_API_KEY on the server to use the official OpenAI API.";
+      ? "这是 Grok Bot 的 Claude Code 路由演示模式。请在服务器上设置 ANTHROPIC_API_KEY 或 ANTHROPIC_AUTH_TOKEN 以使用真实接口。"
+      : "这是 Grok Bot 的 Codex 路由演示模式。请在服务器上设置 OPENAI_API_KEY 以使用真实接口。";
   for (const piece of splitForStream(text)) {
     yield { type: "delta", text: piece };
     await delay(18);
   }
-  yield { type: "done", usage: { inputTokens: 12, outputTokens: text.length } };
+  yield { type: "done", usage: { inputTokens: 12, outputTokens: text.length, cacheReadTokens: 0, cacheWriteTokens: 0 } };
 }
 
 function splitForStream(text) {
@@ -182,6 +253,18 @@ function parseJson(text) {
 
 function numberOrZero(value) {
   return typeof value === "number" ? value : 0;
+}
+
+function mergeUsage(current, raw, keys) {
+  if (raw == null || typeof raw !== "object") return current;
+  const input = numberOrZero(raw[keys.input ?? "input_tokens"] ?? raw.input_tokens ?? raw.prompt_tokens);
+  const output = numberOrZero(raw[keys.output ?? "output_tokens"] ?? raw.output_tokens ?? raw.completion_tokens);
+  return {
+    inputTokens: input || current.inputTokens,
+    outputTokens: output || current.outputTokens,
+    cacheReadTokens: numberOrZero(raw.cache_read_input_tokens ?? raw.cacheReadTokens) || current.cacheReadTokens || 0,
+    cacheWriteTokens: numberOrZero(raw.cache_creation_input_tokens ?? raw.cacheWriteTokens) || current.cacheWriteTokens || 0,
+  };
 }
 
 async function readError(response, label) {
