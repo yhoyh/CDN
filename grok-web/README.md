@@ -13,7 +13,8 @@
 | Electron preload `window.desktop` | 同源注入的 `window.desktop` |
 | MessagePort coordinator，protocolVersion 1 | WebSocket `/ws/coordinator` |
 | 用户消息 `{ kind: "message", content }` / 助手 `{ kind: "send-message" }` | 相同，并带 streaming / thinking |
-| Plugins 市场、安装、工具开关 | 本地持久化；不连 Cursor Marketplace 后端 |
+| Plugins 市场、安装、工具开关 | 本地目录带图标/分类/字段；不连 Cursor Marketplace 后端 |
+| 技能导入、频道、Org Chart、全局搜索 | 回包形状对齐原版 renderer 校验器 |
 | 本机 Claude Code CLI / `~/.codex/auth.json` | 服务器或 Settings 里的 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` |
 | Docker forever box / VNC | Computer 面板可打开；Web 上没有桌面 VM |
 

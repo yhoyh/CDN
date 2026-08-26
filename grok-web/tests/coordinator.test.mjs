@@ -161,6 +161,52 @@ test("router API matches the reconstructed Settings → Router contract", async 
   assert.equal(docker.status, 400);
 });
 
+test("original renderer reply shapes pass the reconstructed validators", async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${address.port}/ws/coordinator`);
+  const frames = collect(ws);
+  await opened(ws);
+  ws.send(JSON.stringify({ kind: "lifecycle", phase: "hello", protocolVersion: 1 }));
+  await frames.wait((frame) => frame.kind === "lifecycle" && frame.phase === "ready");
+
+  const created = await call(ws, frames, "createAgent", { name: "Protocol", origin: "user" });
+  const window = await call(ws, frames, "getAgentTranscriptWindow", { id: created.id, limit: 50 });
+  assert.equal(Array.isArray(window.entries), true);
+  assert.equal("threadCounts" in window && typeof window.threadCounts === "object", true);
+  assert.equal(window.nextBeforeSeq, undefined);
+
+  const acceptance = await call(ws, frames, "promptAcceptanceStatus", { clientNonce: "missing", accountSlot: "host" });
+  assert.equal(typeof acceptance.outcome, "string");
+
+  const channels = await call(ws, frames, "getAgentChannels", { id: created.id });
+  assert.equal(Array.isArray(channels.manifests), true);
+  assert.equal(Array.isArray(channels.connections), true);
+  assert.equal(channels.manifests.some((item) => item.platform === "slack"), true);
+
+  const secrets = await call(ws, frames, "getBoxSecretsStatus");
+  assert.equal(Array.isArray(secrets.keys), true);
+  assert.equal(typeof secrets.isApplied, "boolean");
+  assert.equal(secrets.lastAppliedAtMs === null || typeof secrets.lastAppliedAtMs === "number", true);
+
+  const connectUrl = await call(ws, frames, "getListenerConnectUrl", { platform: "slack" });
+  assert.equal(typeof connectUrl.url, "string");
+
+  const imported = await call(ws, frames, "importAgentWorkflowText", {
+    id: created.id,
+    name: "Pasted skill",
+    text: "Label incoming pages.",
+  });
+  assert.equal(Array.isArray(imported.workflows), true);
+  assert.equal(imported.workflows[0].name, "Pasted skill");
+
+  const group = await call(ws, frames, "createGroup", { name: "Ops room", memberIds: [created.id] });
+  assert.equal(group.isGroup, true);
+  assert.deepEqual(group.memberIds, [created.id]);
+
+  assert.equal(await call(ws, frames, "isAgentNetworkEnabled"), true);
+  assert.equal(await call(ws, frames, "isGlobalSearchEnabled"), true);
+  ws.close();
+});
+
 function opened(ws) {
   return new Promise((resolve, reject) => {
     ws.once("open", resolve);

@@ -10,7 +10,7 @@ import type {
   ThemeState,
   TransferredCoordinatorPort,
 } from "../recovered/contracts/desktop-bridge";
-import { PLUGIN_CATALOG, catalogEntry, defaultTools, serverFromInstall } from "./plugin-catalog";
+import { PLUGIN_CATALOG, catalogEntry, defaultTools, glyph, serverFromInstall } from "./plugin-catalog";
 
 const persistencePrefix = "grok-web.persist.";
 const loggedIn: CursorAuthStatus = {
@@ -213,15 +213,15 @@ function createDesktopBridge(): DesktopBridge {
       },
     },
     experiments: {
-      initialSnapshot: { featureGates: { sand_usage_page: true } },
-      getSnapshot: async () => ({ featureGates: { sand_usage_page: true } }),
+      initialSnapshot: experimentSnapshot(),
+      getSnapshot: async () => experimentSnapshot(),
       applyFeatureFlagOverride: async () => undefined,
       refresh: async () => undefined,
       startRpcTraceWindow: async () => undefined,
       onChanged: () => noopUnsub(),
     },
-    platform: "linux",
-    isDev: true,
+    platform: "darwin",
+    isDev: false,
     getWindowState: async () => ({ isFullscreen: false, isMaximized: true }),
     onWindowStateEvent: () => noopUnsub(),
     getZoomFactor: () => 1,
@@ -326,7 +326,11 @@ function createDesktopBridge(): DesktopBridge {
       setDefaultModel: async () => undefined,
       getComputerUseModel: async () => null,
       setComputerUseModel: async () => undefined,
-      getAvailableModels: async () => [],
+      getAvailableModels: async () => ([
+        { id: "default", label: "Auto", description: "Router chooses Claude Code, Codex, or OpenRouter." },
+        { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5", description: "Anthropic Messages API" },
+        { id: "gpt-5.4", label: "GPT-5.4", description: "OpenAI API" },
+      ]),
       async getInferenceRouter() {
         const response = await fetch("/api/router");
         if (!response.ok) throw new Error(`Router status ${response.status}`);
@@ -383,15 +387,38 @@ function createDesktopBridge(): DesktopBridge {
   } as DesktopBridge;
 }
 
+function experimentSnapshot() {
+  return {
+    isInitialized: true,
+    featureGates: {
+      sand_usage_page: true,
+      sand_agent_network: true,
+      sand_global_search: true,
+      sand_spotlight: true,
+      grok_bot_dynamic_tools: true,
+      sand_multitask: true,
+      sand_auto_review: true,
+      sand_pr_menu: true,
+      sand_teach_by_demonstration: true,
+      sand_special_settings: true,
+    },
+    experiments: {},
+    dynamicConfigs: {},
+  };
+}
+
 function fallbackDesktop(desktop: DesktopBridge): DesktopBridge {
-  return new Proxy(desktop, {
+  const wrap = (value: object): object => new Proxy(value, {
     get(target, property, receiver) {
-      const value = Reflect.get(target, property, receiver);
-      if (value !== undefined) return value;
       if (property === "then") return undefined;
+      const inner = Reflect.get(target, property, receiver);
+      if (inner !== undefined) {
+        return typeof inner === "object" && inner !== null && !Array.isArray(inner) ? wrap(inner) : inner;
+      }
       return async () => null;
     },
   });
+  return wrap(desktop) as DesktopBridge;
 }
 
 const MCP_SERVERS_KEY = "desktop.mcp.servers.v1";
@@ -418,7 +445,11 @@ function createMcpBridge(mcpListeners: Set<(value: { serverId: string; accountKe
     },
     catalog: async (): Promise<McpCatalogEntry[]> => [...PLUGIN_CATALOG],
     teamPopularity: async () => Object.fromEntries(PLUGIN_CATALOG.map((entry, index) => [entry.id, PLUGIN_CATALOG.length - index])),
-    pluginLogo: async () => null,
+    pluginLogo: async (url: string) => {
+      if (typeof url === "string" && url.startsWith("data:")) return url;
+      const match = PLUGIN_CATALOG.find((entry) => entry.iconUrl === url);
+      return match?.iconUrl ?? (typeof url === "string" && url.length > 0 ? glyph("P", "#1084fe") : null);
+    },
     async install(request: { entryId: string; values?: Record<string, string> }) {
       const entry = catalogEntry(request.entryId);
       if (entry == null) return state();

@@ -32,6 +32,13 @@ export function createCoordinatorSession({ store, config, broadcast }) {
         return filterAgents(store.listAgents(), args?.query);
       case "createAgent":
         return createAgent(store, args, emit);
+      case "createGroup":
+        return createAgent(store, { ...args, isGroup: true, name: args?.name ?? "New group" }, emit);
+      case "setGroupMembers":
+        return setGroupMembers(store, args, emit);
+      case "createRoomFromAgent":
+      case "createSharedRoom":
+        return createAgent(store, { ...args, isGroup: true, name: args?.name ?? "Shared room" }, emit);
       case "duplicateAgent": {
         const source = store.getAgent(args?.id);
         if (source == null) return null;
@@ -60,7 +67,7 @@ export function createCoordinatorSession({ store, config, broadcast }) {
       case "sendPrompt":
         return queueSend(store, config, args, emit, queues);
       case "promptAcceptanceStatus":
-        return { accepted: true, clientNonce: args?.clientNonce ?? null };
+        return promptAcceptance(store, args);
       case "reactToMessage":
         return reactToMessage(store, args, emit);
       case "setAgentUnread":
@@ -82,10 +89,11 @@ export function createCoordinatorSession({ store, config, broadcast }) {
       case "updateAgentWorkflow":
       case "setAgentWorkflowEnabled":
       case "deleteAgentWorkflow":
+        return mutateWorkflows(store, method, args, emit);
       case "importAgentWorkflowText":
       case "importAgentWorkflowUrl":
       case "portAgentLocalSkills":
-        return mutateWorkflows(store, method, args, emit);
+        return { workflows: mutateWorkflows(store, method, args, emit) };
       case "getAgentAutomations":
       case "createAgentAutomation":
       case "updateAgentAutomation":
@@ -111,16 +119,16 @@ export function createCoordinatorSession({ store, config, broadcast }) {
       case "getListenerIntegrations":
         return { integrations: [] };
       case "getListenerConnectUrl":
-        return { url: null };
+        return { url: "" };
       case "getAgentChannels":
       case "connectChannel":
       case "disconnectChannel":
       case "refreshChannel":
-        return { channels: [] };
+        return channelsView();
       case "getBoxSecretsStatus":
-        return { configured: Boolean(store.getPersist("desktop.secrets.v1")) };
+        return boxSecretsStatus(store);
       case "getSharingState":
-        return { enabled: false };
+        return { enabled: false, rooms: [] };
       case "getSkillPublishTargets":
         return { teams: [], unavailableReason: "This web host does not publish skills to a Cursor team." };
       case "publishSkill":
@@ -129,6 +137,7 @@ export function createCoordinatorSession({ store, config, broadcast }) {
         return { ok: false };
       case "isAgentNetworkEnabled":
       case "isGlobalSearchEnabled":
+        return true;
       case "isEgressTunnelAvailable":
         return false;
       case "getForeverBoxStatus":
@@ -156,20 +165,17 @@ export function createCoordinatorSession({ store, config, broadcast }) {
       case "setSharedRoomTyping":
         return null;
       case "getCloudAgentInfo":
-      case "createGroup":
-      case "setGroupMembers":
       case "kickstartAgent":
-      case "createRoomFromAgent":
-      case "createSharedRoom":
+      case "requestDiskSaverAudit":
+        return null;
       case "createRoomInvite":
       case "joinSharedRoom":
       case "respondToRoomJoinRequest":
       case "addOwnAgentToSharedRoom":
       case "removeOwnAgentFromSharedRoom":
       case "leaveSharedRoom":
-      case "requestDiskSaverAudit":
       case "broadcastToAgents":
-        return null;
+        return { ok: false, reason: "Shared rooms are not hosted on this web build." };
       default:
         if (method.startsWith("list") || method.startsWith("get") && method.endsWith("s")) return [];
         return null;
@@ -187,15 +193,84 @@ function filterAgents(agents, query) {
 
 function createAgent(store, args, emit) {
   const agent = defaultAgent({
-    name: typeof args?.name === "string" ? args.name : "New chat",
+    name: typeof args?.name === "string" ? args.name : args?.isGroup ? "New group" : "New chat",
     description: typeof args?.description === "string" ? args.description : "",
     origin: typeof args?.origin === "string" ? args.origin : "user",
   });
+  agent.isGroup = args?.isGroup === true;
+  agent.memberIds = Array.isArray(args?.memberIds) ? args.memberIds.filter((id) => typeof id === "string") : [];
+  agent.conversationPartnerIds = agent.memberIds;
   store.upsertAgent(agent);
   store.setStoredEntries(agent.id, []);
   emit("agent-upserted", agent);
   emit("agents", store.listAgents());
   return agent;
+}
+
+function setGroupMembers(store, args, emit) {
+  const agent = store.getAgent(args?.id);
+  if (agent == null) return null;
+  const memberIds = Array.isArray(args?.memberIds) ? args.memberIds.filter((id) => typeof id === "string") : [];
+  const next = { ...agent, isGroup: true, memberIds, conversationPartnerIds: memberIds, updatedAt: Date.now() };
+  store.upsertAgent(next);
+  emit("agent-upserted", next);
+  emit("agents", store.listAgents());
+  return next;
+}
+
+function promptAcceptance(store, args) {
+  const clientNonce = typeof args?.clientNonce === "string" ? args.clientNonce : "";
+  if (!clientNonce) return { outcome: "not-found" };
+  for (const agent of store.listAgents()) {
+    const found = store.storedEntries(agent.id).find((entry) => entry.clientNonce === clientNonce);
+    if (found != null) {
+      return {
+        outcome: "found",
+        record: {
+          clientNonce,
+          status: "accepted",
+          agentId: agent.id,
+          entryId: found.id,
+        },
+      };
+    }
+  }
+  return { outcome: "not-found" };
+}
+
+const CONNECTOR_MANIFESTS = [
+  {
+    platform: "discord",
+    displayName: "Discord",
+    blurb: "Message in Discord servers and DMs.",
+    credentialLabel: "bot token",
+    availability: "coming-soon",
+    connectGuide: "",
+  },
+  {
+    platform: "slack",
+    displayName: "Slack",
+    blurb: "Message in Slack channels and DMs.",
+    credentialLabel: "app token",
+    availability: "coming-soon",
+    connectGuide: "",
+  },
+];
+
+function channelsView() {
+  return { manifests: CONNECTOR_MANIFESTS, connections: [] };
+}
+
+function boxSecretsStatus(store) {
+  const raw = store.getPersist("desktop.secrets.v1");
+  let keys = [];
+  try {
+    const parsed = raw == null ? {} : JSON.parse(raw);
+    keys = parsed && typeof parsed === "object" ? Object.keys(parsed) : [];
+  } catch {
+    keys = [];
+  }
+  return { keys, isApplied: keys.length > 0, lastAppliedAtMs: keys.length > 0 ? Date.now() : null };
 }
 
 function updateAgent(store, args, emit) {
@@ -245,7 +320,7 @@ function transcriptPage(store, args) {
   const agentId = typeof args?.id === "string" ? args.id : "";
   const entries = store.storedEntries(agentId).map(projectStoredEntry);
   const limit = typeof args?.limit === "number" && Number.isInteger(args.limit) && args.limit > 0 ? args.limit : 500;
-  return { entries: entries.slice(-limit), nextBeforeSeq: null };
+  return { entries: entries.slice(-limit) };
 }
 
 function queueSend(store, config, args, emit, queues) {
