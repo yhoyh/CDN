@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Claude · Codex 工作台</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="rail">
+        <div class="brand">
+          <div class="mark" aria-hidden="true"></div>
+          <div>
+            <strong>双通路工作台</strong>
+            <p>自建 Web 端 · 官方 API</p>
+          </div>
+        </div>
+        <button class="ghost" id="new-chat" type="button">新对话</button>
+        <nav class="threads" id="threads" aria-label="对话列表"></nav>
+        <div class="rail-foot">
+          <div class="status" id="status-claude">Claude · 检测中</div>
+          <div class="status" id="status-codex">Codex · 检测中</div>
+        </div>
+      </aside>
+
+      <main class="stage">
+        <header class="top">
+          <div class="provider-switch" role="tablist" aria-label="模型通路">
+            <button id="tab-claude" type="button" data-provider="claude" class="active">Claude</button>
+            <button id="tab-codex" type="button" data-provider="codex">Codex</button>
+          </div>
+          <div class="model-chip" id="model-chip">选择通路</div>
+        </header>
+
+        <section class="transcript" id="transcript" aria-live="polite"></section>
+
+        <form class="composer" id="composer">
+          <textarea
+            id="prompt"
+            rows="3"
+            placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+            required
+          ></textarea>
+          <div class="composer-bar">
+            <p class="hint" id="hint">使用 Anthropic / OpenAI 官方密钥，不读取本机 Claude Code 或 Codex CLI 登录。</p>
+            <button id="send" type="submit">发送</button>
+          </div>
+        </form>
+      </main>
+    </div>
+
+    <dialog id="gate">
+      <form method="dialog" id="gate-form">
+        <h2>访问令牌</h2>
+        <p>服务器启用了 ACCESS_TOKEN。输入后仅保存在本浏览器。</p>
+        <input id="token" type="password" autocomplete="current-password" placeholder="ACCESS_TOKEN" />
+        <button type="submit">进入工作台</button>
+      </form>
+    </dialog>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
