@@ -104,7 +104,7 @@ async function sendMessage() {
   thread.provider = state.provider;
   if (thread.messages.length === 0) thread.title = text.slice(0, 28);
   thread.messages.push({ role: "user", content: text });
-  thread.messages.push({ role: "assistant", content: "" });
+  thread.messages.push({ role: "assistant", content: "", provider: state.provider });
   els.prompt.value = "";
   state.sending = true;
   saveThreads();
@@ -221,10 +221,11 @@ function renderTranscript() {
   }
   for (const message of thread.messages) {
     const node = document.createElement("article");
-    node.className = `bubble ${message.role}${message.role === "assistant" ? ` ${thread.provider}` : ""}${message.error ? " error" : ""}`;
+    const provider = message.provider || thread.provider;
+    node.className = `bubble ${message.role}${message.role === "assistant" ? ` ${provider}` : ""}${message.error ? " error" : ""}`;
     const meta = document.createElement("span");
     meta.className = "meta";
-    meta.textContent = message.role === "user" ? "你" : thread.provider === "codex" ? "Codex" : "Claude";
+    meta.textContent = message.role === "user" ? "你" : provider === "codex" ? "Codex" : "Claude";
     const body = document.createElement("div");
     body.innerHTML = renderMarkdown(message.content || (state.sending ? "…" : ""));
     node.append(meta, body);
