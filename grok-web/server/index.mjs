@@ -121,8 +121,18 @@ function persistKey(url) {
 }
 
 function cacheHeaders(pathname) {
-  const noStore = pathname === "/" || pathname === "/index.html" || pathname === "/web-preload.js";
-  return noStore ? { "cache-control": "no-store" } : { "cache-control": "public, max-age=31536000, immutable" };
+  const ext = extname(pathname);
+  const noStore =
+    pathname === "/"
+    || pathname === "/index.html"
+    || pathname === "/web-preload.js"
+    || ext === ".js"
+    || ext === ".css"
+    || ext === ".html"
+    || ext === ".mjs";
+  return noStore
+    ? { "cache-control": "no-store" }
+    : { "cache-control": "public, max-age=31536000, immutable" };
 }
 
 async function handleHttp(req, res, store) {
